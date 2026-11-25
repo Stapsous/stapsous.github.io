@@ -197,7 +197,7 @@ export function buildEvents(trip, live = {}, docs = {}) {
       const chips = [...ref];
       if (x.people) chips.unshift(`<span class="chip strong">${esc(x.people)} pers.</span>`);
       if (x.prepaid) chips.push(`<span class="chip">${esc(x.prepaid)}</span>`);
-      const text = [x.address, x.dress, x.phone && `Tél. ${x.phone}`].filter(Boolean).join(" · ");
+      const text = [x.address, x.dress, x.phone && `Tél. ${x.phone}`, x.note].filter(Boolean).join(" · ");
       ev.push({ icon: x.kind === "restaurant" ? "restaurant" : "note", at: x.at, key: x.kind === "restaurant", title: (x.kind === "restaurant" ? "Dîner · " : "") + (x.name || (x.kind === "restaurant" ? "Restaurant" : "Événement")),
         chips, text, links: x.address ? [{ label: "Itinéraire", url: maps(`${x.name || ""}, ${x.address}`, "transit") }] : [] });
     }
