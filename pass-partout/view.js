@@ -110,14 +110,14 @@ export function buildEvents(trip, live = {}, docs = {}) {
     const l = live[f.id];
     const tzDep = tz;
     if (f.checkin_open_at) {
-      ev.push({ icon: "checkin", at: f.checkin_open_at, title: `Enregistrement ${f.airline} ouvert`,
-        chips: [`<span class="chip strong">${esc(f.booking_ref)}</span>`, `<span class="chip">jusqu'à 1 h avant le départ</span>`],
+      ev.push({ say: f.say?.checkin, icon: "checkin", at: f.checkin_open_at, title: `Enregistrement ${f.airline} ouvert`,
+        chips: [...(f.booking_ref ? [`<span class="chip strong">${esc(f.booking_ref)}</span>`] : []), `<span class="chip">jusqu'à 1 h avant le départ</span>`],
         links: f.checkin_url ? [{ label: `S'enregistrer chez ${f.airline}`, url: f.checkin_url }] : [] });
     }
     // Dépose des bagages en soute (si le vol en a)
     if (f.bagdrop_open_at) {
       const n = Number(f.checked_bags) || 1;
-      ev.push({ icon: "bag", at: f.bagdrop_open_at, title: `Dépose bagages ${f.airline}`,
+      ev.push({ say: f.say?.bagdrop, icon: "bag", at: f.bagdrop_open_at, title: `Dépose bagages ${f.airline}`,
         chips: [`<span class="chip strong">${n} bagage${n > 1 ? "s" : ""} en soute</span>`, `<span class="chip bad">ferme à ${hhmm(f.bagdrop_close_at, tz)}</span>`],
         text: `Comptoir ${f.airline} ouvert de ${hhmm(f.bagdrop_open_at, tz)} à ${hhmm(f.bagdrop_close_at, tz)}${f.from_terminal ? `, terminal ${f.from_terminal}` : ""}. Carte d'embarquement et pièce d'identité en main.` });
     }
@@ -139,7 +139,7 @@ export function buildEvents(trip, live = {}, docs = {}) {
     const doc = f.boarding_pass && docs[f.boarding_pass];
     const viaParking = p && f === flights[0];
     const airport = `Aéroport ${f.from_name || f.from}${f.from_terminal ? " Terminal " + f.from_terminal : ""}`;
-    ev.push({ icon: "boarding", at: boardAt,
+    ev.push({ say: f.say?.boarding, icon: "boarding", at: boardAt,
       links: viaParking ? [] : [{ label: `Itinéraire vers ${f.from_name || "l'aéroport"}`, url: maps(airport, "transit") }], estimated: !boarding, title: `Embarquement ${f.airline} ${f.display || f.flight}`,
       chips: bchips, text: btxt,
       flightRef: f.id,
@@ -150,7 +150,7 @@ export function buildEvents(trip, live = {}, docs = {}) {
     if (f.seat) chips.push(`<span class="chip strong">${esc(f.seat)}</span>`);
     if (f.booking_ref) chips.push(`<span class="chip">Réf. ${esc(f.booking_ref)}</span>`);
     if (f.bags) chips.push(`<span class="chip">${esc(f.bags)}</span>`);
-    ev.push({ icon: "takeoff", at: f.dep_at, key: true, flightId: f.id,
+    ev.push({ say: f.say?.flight, icon: "takeoff", at: f.dep_at, key: true, flightId: f.id,
       title: `${f.airline} ${f.display || f.flight} · ${f.from} → ${f.to}`,
       chips: [...liveChips(l, f, tzDep).filter((c) => !c.includes("Porte ")), ...chips], note: f.note,
       revised: l && l.revised_utc && (new Date(l.revised_utc) - new Date(f.dep_at)) >= 5 * 60000 ? hhmm(l.revised_utc, tzDep) : null,
@@ -163,7 +163,7 @@ export function buildEvents(trip, live = {}, docs = {}) {
       if (p) arrText = `Puis ${p.name}${p.spot ? `, voiture garée place ${p.spot}` : ""} : sortie prévue ${hhmm(p.exit_at, tz)}${p.tolerance_h ? `, tolérance de ${p.tolerance_h} h sans supplément` : ""}. Ticket d'entrée à présenter.`;
       if (trip.home) arrLinks.push({ label: "Itinéraire vers la maison", url: maps(trip.home, "driving") });
     }
-    ev.push({ icon: "landing", at: f.arr_at, title: `Arrivée ${f.to_name || f.to}${f.to_terminal ? `, terminal ${f.to_terminal}` : ""}`, text: arrText, chips: arrChips, links: arrLinks });
+    ev.push({ say: f.say?.arrival, icon: "landing", at: f.arr_at, title: `Arrivée ${f.to_name || f.to}${f.to_terminal ? `, terminal ${f.to_terminal}` : ""}`, text: arrText, chips: arrChips, links: arrLinks });
   });
 
   hotels.forEach((h, i) => {
@@ -171,10 +171,10 @@ export function buildEvents(trip, live = {}, docs = {}) {
     const tag = hotels.length > 1 && h.booking_ref ? ` (résa ${h.booking_ref})` : "";
     const sameAsPrev = prev && prev.name === h.name && prev.checkout_at.slice(0, 10) === h.checkin_at.slice(0, 10);
     const sameAsNext = next && next.name === h.name && h.checkout_at.slice(0, 10) === next.checkin_at.slice(0, 10);
-    ev.push({ icon: "hotel", at: h.checkin_at, title: sameAsPrev ? `Nouvelle réservation ${h.name}${tag}` : `Check-in ${h.name}${tag}`,
+    ev.push({ say: h.say?.checkin, icon: "hotel", at: h.checkin_at, title: sameAsPrev ? `Nouvelle réservation ${h.name}${tag}` : `Check-in ${h.name}${tag}`,
       text: sameAsPrev ? "Même hôtel : voir à la réception si la chambre change." : `${h.address}. Bagages déposables avant si besoin.`,
       links: sameAsPrev ? [] : [{ label: "Itinéraire vers l'hôtel", url: maps(`${h.name}, ${h.address}`, "transit") }] });
-    ev.push({ icon: "hotel", at: h.checkout_at, title: sameAsNext ? `Fin de la réservation${tag}` : `Check-out ${h.name}${tag}`,
+    ev.push({ say: h.say?.checkout, icon: "hotel", at: h.checkout_at, title: sameAsNext ? `Fin de la réservation${tag}` : `Check-out ${h.name}${tag}`,
       text: h.to_pay ? `À régler : ${h.to_pay}.` : "" });
   });
   // Autres réservations importées des mails : trains, cars, locations, événements, restaurants
@@ -198,9 +198,15 @@ export function buildEvents(trip, live = {}, docs = {}) {
       if (x.people) chips.unshift(`<span class="chip strong">${esc(x.people)} pers.</span>`);
       if (x.prepaid) chips.push(`<span class="chip">${esc(x.prepaid)}</span>`);
       const text = [x.address, x.dress, x.phone && `Tél. ${x.phone}`, x.note].filter(Boolean).join(" · ");
-      ev.push({ icon: x.kind === "restaurant" ? "restaurant" : "note", at: x.at, key: x.kind === "restaurant", title: (x.kind === "restaurant" ? "Dîner · " : "") + (x.name || (x.kind === "restaurant" ? "Restaurant" : "Événement")),
+      ev.push({ icon: x.kind === "restaurant" ? "restaurant" : "note", at: x.at, key: x.kind === "restaurant", title: x.title || (x.kind === "restaurant" ? "Dîner · " : "") + (x.name || (x.kind === "restaurant" ? "Restaurant" : "Événement")),
         chips, text, links: x.address ? [{ label: "Itinéraire", url: maps(`${x.name || ""}, ${x.address}`, "transit") }] : [] });
     }
+  });
+  // Textes personnalisés (champ say: dans trips.yaml) : une chaîne remplace le titre, un objet {title, text} l'un ou l'autre
+  ev.forEach((e) => {
+    if (!e.say) return;
+    if (typeof e.say === "string") e.title = e.say;
+    else { if (e.say.title) e.title = e.say.title; if (e.say.text) e.text = e.say.text; }
   });
   return ev.filter((e) => e.at).sort((a, b) => new Date(a.at) - new Date(b.at));
 }
@@ -321,7 +327,7 @@ export function renderTrip(trip, docs = {}, live = {}, now = Date.now(), extra =
   return `
     <div class="topbar"><a class="brand" href="#voyages">Mes voyages</a><button class="linkbtn" data-action="logout">Déconnexion</button></div>
     <header class="trip">
-      <div class="kicker">Pass-partout · carnet de voyage</div>
+      <div class="kicker">${esc(trip.kicker || "Pass-partout · carnet de voyage")}</div>
       <h1>${esc(trip.title)}, ${esc(fmtParts(trip.start_at, tz).day)} → ${esc(fmtParts(trip.end_at, tz).day)} ${esc(fmtParts(trip.end_at, tz).month)}</h1>
       ${trip.subtitle ? `<div class="muted">${esc(trip.subtitle)}</div>` : ""}
     </header>

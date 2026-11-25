@@ -4,10 +4,10 @@ import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, collection, query, where, onSnapshot, doc, getDocs, writeBatch, setDoc, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { esc, renderHome, renderTrip, defaultTrip } from "./view.js?v=27";
+import { esc, renderHome, renderTrip, defaultTrip } from "./view.js?v=28";
 import { extract, normalize, buildTrips, dropKnown, htmlOf, GMAIL_QUERY } from "./importer.js?v=10";
 import { readCard, matchFlight, CARD_QUERY, attachmentsOf, b64urlToBlob } from "./cards.js?v=10";
-import { renderNdf, ndfLines } from "./ndf.js?v=27";
+import { renderNdf, ndfLines } from "./ndf.js?v=28";
 
 // Configuration publique du projet Firebase (protégée par les règles Firestore et les domaines autorisés).
 const FIREBASE_CONFIG = {
@@ -59,13 +59,13 @@ function render() {
   if (!state.loaded) { $app.innerHTML = `<div class="loading">Chargement des voyages…</div>`; return; }
   const h = location.hash.replace(/^#/, "");
   const id = h.startsWith("doc-") ? (watched || "") : h;
-  if (id === "voyages" || !state.trips.length) { $app.innerHTML = installBanner() + renderHome(state.trips, state.user); setScan(scanStatus); return; }
+  if (id === "voyages" || !state.trips.length) { document.body.dataset.theme = ""; $app.innerHTML = installBanner() + renderHome(state.trips, state.user); setScan(scanStatus); return; }
   let trip = state.trips.find((t) => t.id === id);
   if (!trip) {
     trip = defaultTrip(state.trips);
     if (trip) history.replaceState(null, "", "#" + trip.id);
   }
-  if (!trip) { $app.innerHTML = renderHome(state.trips, state.user); return; }
+  if (!trip) { document.body.dataset.theme = ""; $app.innerHTML = renderHome(state.trips, state.user); return; }
   watchTrip(trip.id);
   const docs = { ...(state.docs[trip.id] || {}) };
   const cards = state.cards[trip.id] || {};
@@ -79,6 +79,7 @@ function render() {
   const form = $app.querySelector("#ndf-form");
   const keepOpen = form?.closest("details").open;
   const typed = form ? [...form.elements].filter((x) => x.name && x.type !== "file").map((x) => [x.name, x.value]) : [];
+  document.body.dataset.theme = trip.theme || "";
   $app.innerHTML = installBanner() + renderTrip(shown, docs, state.live[trip.id] || {}, Date.now(), ndfHtml);
   const form2 = $app.querySelector("#ndf-form");
   if (form2) { if (keepOpen) form2.closest("details").open = true; typed.forEach(([n, v]) => { form2.elements[n].value = v; }); }

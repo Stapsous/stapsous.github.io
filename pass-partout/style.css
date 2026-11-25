@@ -177,3 +177,23 @@ footer { font-size: .82rem; color: var(--muted); display: grid; gap: 4px; }
 .ev.key .ico { color: var(--ink); }
 .ev.is-next .ico { color: var(--ink); }
 
+
+/* Thème anniversaire (trip.theme: anniversaire) : rouge, titres en Fraunces */
+body[data-theme="anniversaire"] {
+  --bg: #fff5f3; --surface: #ffffff; --ink: #3b0d15; --muted: #8a5960; --line: #f2d5d6;
+  --accent: #d7263d; --accent-ink: #ffffff; --ok: #b0203a;
+  --font-display: "Fraunces", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  body[data-theme="anniversaire"] {
+    --bg: #1b0a0e; --surface: #281219; --ink: #fbeced; --muted: #cfa3a9; --line: #43202a;
+    --accent: #ff4d63; --accent-ink: #1b0a0e; --ok: #ff8a9a;
+  }
+}
+body[data-theme="anniversaire"] h1 { font-weight: 600; letter-spacing: -.01em; }
+body[data-theme="anniversaire"] .kicker { font-family: "Fraunces", Georgia, serif; font-style: italic; font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 1.15rem; color: var(--accent); }
+body[data-theme="anniversaire"] .day-head h2, body[data-theme="anniversaire"] .sec h2 { text-transform: none; letter-spacing: 0; }
+body[data-theme="anniversaire"] .day-head .d { text-transform: none; letter-spacing: 0; font-style: italic; }
+body[data-theme="anniversaire"] .ev .title .hl { font-family: "Fraunces", Georgia, serif; font-weight: 600; }
+body[data-theme="anniversaire"] header.trip::after { content: ""; display: block; height: 3px; width: 64px; margin-top: 14px; border-radius: 3px; background: var(--accent); }
+body[data-theme="anniversaire"] .brand { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; }
