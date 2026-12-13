@@ -91,6 +91,17 @@ function liveChips(live, f, tz) {
   return out;
 }
 
+// Heure locale différente de la France : petite étiquette sous l'heure (ex. « h. Chine »)
+const TZ_NAMES = { "Asia/Shanghai": "Chine", "Asia/Hong_Kong": "Hong Kong", "Europe/London": "Londres", "Europe/Lisbon": "Lisbonne" };
+function offsetOf(zone, at) {
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "shortOffset" }).formatToParts(new Date(at));
+  return (p.find((x) => x.type === "timeZoneName") || {}).value;
+}
+function tzTag(zone, at) {
+  if (!zone || !at || offsetOf(zone, at) === offsetOf("Europe/Paris", at)) return null;
+  return "h. " + (TZ_NAMES[zone] || zone.split("/").pop().replace(/_/g, " "));
+}
+
 export function buildEvents(trip, live = {}, docs = {}) {
   const tz = trip.tz || "Europe/Paris";
   const ev = [];
@@ -108,18 +119,19 @@ export function buildEvents(trip, live = {}, docs = {}) {
 
   flights.forEach((f) => {
     const l = live[f.id];
-    const tzDep = tz;
+    const tzDep = f.tz_from || tz, tzArr = f.tz_to || tz;
+    const depTag = tzTag(tzDep, f.dep_at), arrTag = tzTag(tzArr, f.arr_at);
     if (f.checkin_open_at) {
-      ev.push({ say: f.say?.checkin, icon: "checkin", at: f.checkin_open_at, title: `Enregistrement ${f.airline} ouvert`,
+      ev.push({ say: f.say?.checkin, icon: "checkin", tz: tzDep, tzTag: depTag, at: f.checkin_open_at, title: `Enregistrement ${f.airline} ouvert`,
         chips: [...(f.booking_ref ? [`<span class="chip strong">${esc(f.booking_ref)}</span>`] : []), `<span class="chip">jusqu'à 1 h avant le départ</span>`],
         links: f.checkin_url ? [{ label: `S'enregistrer chez ${f.airline}`, url: f.checkin_url }] : [] });
     }
     // Dépose des bagages en soute (si le vol en a)
     if (f.bagdrop_open_at) {
       const n = Number(f.checked_bags) || 1;
-      ev.push({ say: f.say?.bagdrop, icon: "bag", at: f.bagdrop_open_at, title: `Dépose bagages ${f.airline}`,
-        chips: [`<span class="chip strong">${n} bagage${n > 1 ? "s" : ""} en soute</span>`, `<span class="chip bad">ferme à ${hhmm(f.bagdrop_close_at, tz)}</span>`],
-        text: `Comptoir ${f.airline} ouvert de ${hhmm(f.bagdrop_open_at, tz)} à ${hhmm(f.bagdrop_close_at, tz)}${f.from_terminal ? `, terminal ${f.from_terminal}` : ""}. Carte d'embarquement et pièce d'identité en main.` });
+      ev.push({ say: f.say?.bagdrop, icon: "bag", tz: tzDep, tzTag: depTag, at: f.bagdrop_open_at, title: `Dépose bagages ${f.airline}`,
+        chips: [`<span class="chip strong">${n} bagage${n > 1 ? "s" : ""} en soute</span>`, `<span class="chip bad">ferme à ${hhmm(f.bagdrop_close_at, tzDep)}</span>`],
+        text: `Comptoir ${f.airline} ouvert de ${hhmm(f.bagdrop_open_at, tzDep)} à ${hhmm(f.bagdrop_close_at, tzDep)}${f.from_terminal ? `, terminal ${f.from_terminal}` : ""}. Carte d'embarquement et pièce d'identité en main.` });
     }
     // Embarquement : horaire et porte estimés tant que la compagnie ne les a pas donnés
     const shiftMs = l && l.revised_utc ? new Date(l.revised_utc) - new Date(f.dep_at) : 0;
@@ -139,18 +151,18 @@ export function buildEvents(trip, live = {}, docs = {}) {
     const doc = f.boarding_pass && docs[f.boarding_pass];
     const viaParking = p && f === flights[0];
     const airport = `Aéroport ${f.from_name || f.from}${f.from_terminal ? " Terminal " + f.from_terminal : ""}`;
-    ev.push({ say: f.say?.boarding, icon: "boarding", at: boardAt,
+    ev.push({ say: f.say?.boarding, icon: "boarding", tz: tzDep, tzTag: depTag, at: boardAt,
       links: viaParking ? [] : [{ label: `Itinéraire vers ${f.from_name || "l'aéroport"}`, url: maps(airport, "transit") }], estimated: !boarding, title: `Embarquement ${f.airline} ${f.display || f.flight}`,
       chips: bchips, text: btxt,
       flightRef: f.id,
       scan: doc ? { id: f.boarding_pass, img: doc.barcode || doc.image, label: doc.meta || doc.label } : null,
-      pendingScan: !doc ? (f.checkin_open_at ? `Carte d'embarquement disponible après l'enregistrement (${shortDate(f.checkin_open_at, tz)} à ${hhmm(f.checkin_open_at, tz)}).` : "Pas encore de carte d'embarquement. Ajoute le PDF ou une capture depuis l'appli de la compagnie.") : null });
+      pendingScan: !doc ? (f.checkin_open_at ? `Carte d'embarquement disponible après l'enregistrement (${shortDate(f.checkin_open_at, tzDep)} à ${hhmm(f.checkin_open_at, tzDep)}).` : "Pas encore de carte d'embarquement. Ajoute le PDF ou une capture depuis l'appli de la compagnie.") : null });
 
     const chips = [];
     if (f.seat) chips.push(`<span class="chip strong">${esc(f.seat)}</span>`);
     if (f.booking_ref) chips.push(`<span class="chip">Réf. ${esc(f.booking_ref)}</span>`);
     if (f.bags) chips.push(`<span class="chip">${esc(f.bags)}</span>`);
-    ev.push({ say: f.say?.flight, icon: "takeoff", at: f.dep_at, key: true, flightId: f.id,
+    ev.push({ say: f.say?.flight, icon: "takeoff", tz: tzDep, tzTag: depTag, at: f.dep_at, key: true, flightId: f.id,
       title: `${f.airline} ${f.display || f.flight} · ${f.from} → ${f.to}`,
       chips: [...liveChips(l, f, tzDep).filter((c) => !c.includes("Porte ")), ...chips], note: f.note,
       revised: l && l.revised_utc && (new Date(l.revised_utc) - new Date(f.dep_at)) >= 5 * 60000 ? hhmm(l.revised_utc, tzDep) : null,
@@ -163,7 +175,7 @@ export function buildEvents(trip, live = {}, docs = {}) {
       if (p) arrText = `Puis ${p.name}${p.spot ? `, voiture garée place ${p.spot}` : ""} : sortie prévue ${hhmm(p.exit_at, tz)}${p.tolerance_h ? `, tolérance de ${p.tolerance_h} h sans supplément` : ""}. Ticket d'entrée à présenter.`;
       if (trip.home) arrLinks.push({ label: "Itinéraire vers la maison", url: maps(trip.home, "driving") });
     }
-    ev.push({ say: f.say?.arrival, icon: "landing", at: f.arr_at, title: `Arrivée ${f.to_name || f.to}${f.to_terminal ? `, terminal ${f.to_terminal}` : ""}`, text: arrText, chips: arrChips, links: arrLinks });
+    ev.push({ say: f.say?.arrival, icon: "landing", tz: tzArr, tzTag: arrTag, at: f.arr_at, title: `Arrivée ${f.to_name || f.to}${f.to_terminal ? `, terminal ${f.to_terminal}` : ""}`, text: arrText, chips: arrChips, links: arrLinks });
   });
 
   hotels.forEach((h, i) => {
@@ -238,12 +250,13 @@ const ICONS = {
 const icon = (k) => ICONS[k] ? `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>` : `<span class="ico"></span>`;
 
 function renderEvent(e, tz, now, status) {
+  tz = e.tz || tz;
   const past = status === "past", isNext = status === "next";
   const t = new Date(e.at).getTime();
   const relTxt = isNext ? (t > now ? rel(t - now) : "maintenant") : "";
   const links = (e.links || []).map((l) => `<a class="btn${l.primary ? " primary" : ""}" href="${esc(l.url)}"${l.url.startsWith("#") ? "" : ' target="_blank" rel="noopener"'}>${esc(l.label)}</a>`).join("");
   return `<li class="ev${e.key ? " key" : ""}${past ? " past" : ""}${isNext ? " is-next" : ""}"${isNext ? ' aria-current="step"' : ""}${e.flightId ? ` data-flight="${esc(e.flightId)}"` : ""}>
-    <div class="lead"><span class="t"><span class="hl">${e.revised || hhmm(e.at, tz)}</span>${e.revised ? `<s>${hhmm(e.at, tz)}</s>` : e.estimated ? `<i>estimé</i>` : ""}</span>${icon(e.icon)}</div>
+    <div class="lead"><span class="t"><span class="hl">${e.revised || hhmm(e.at, tz)}</span>${e.revised ? `<s>${hhmm(e.at, tz)}</s>` : e.estimated ? `<i>estimé</i>` : ""}${e.tzTag ? `<i class="tzt">${esc(e.tzTag)}</i>` : ""}</span>${icon(e.icon)}</div>
     <div class="body">
       <span class="title"><span class="hl">${esc(e.title)}</span>${isNext ? `<span class="rel">${esc(relTxt)}</span>` : ""}</span>
       ${e.chips?.length ? `<div class="chips">${e.chips.join("")}</div>` : ""}
@@ -266,7 +279,7 @@ export function renderTrip(trip, docs = {}, live = {}, now = Date.now(), extra =
   const events = buildEvents(trip, live, docs);
   const days = [];
   events.forEach((e) => {
-    const p = fmtParts(e.at, tz);
+    const p = fmtParts(e.at, e.tz || tz);
     let d = days[days.length - 1];
     if (!d || d.key !== p.dayKey) days.push(d = { key: p.dayKey, label: `${cap(p.weekday)} ${p.day} ${p.month}`, items: [] });
     d.items.push(e);
